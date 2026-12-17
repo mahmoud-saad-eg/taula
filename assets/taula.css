@@ -86,3 +86,9 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 10px calc(
 .stats span{display:block;font-size:.6rem;color:var(--muted);margin-top:3px}
 
 .hint{font-size:.72rem;color:var(--muted)}
+
+/* daily challenge button */
+.daily{display:flex;flex-direction:column;gap:2px;align-items:center;line-height:1.25}
+.daily b{font-weight:600}
+.daily i{font-style:normal;font-size:.66rem;color:var(--muted)}
+.daily:disabled{opacity:.55}

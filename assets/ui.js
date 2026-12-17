@@ -16,8 +16,31 @@
   /* ---------------- save ---------------- */
   var save = {
     rating: 1000, wins: 0, losses: 0, gammons: 0, streak: 0, best: 0, games: 0,
-    level: "mid", game: null
+    level: "mid", game: null,
+    dailyDate: "", dailyWon: false, dailyStreak: 0, dailyBest: 0, dailyPlays: 0
   };
+
+  /* ---------------- daily challenge ---------------- */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function seedFor(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var dailyRng = null;
+  function d6() { return 1 + Math.floor((dailyRng || Math.random)() * 6); }
   function loadSave() {
     try {
       var raw = localStorage.getItem(SAVE_KEY);
@@ -73,7 +96,8 @@
   /* ---------------- game state ---------------- */
   var G = {
     st: null, seqs: [], chosen: [], sel: null, targets: null,
-    phase: "idle", flyer: null, level: "mid", starter: "w", lastRoll: [], turnStart: null
+    phase: "idle", flyer: null, level: "mid", starter: "w", lastRoll: [], turnStart: null,
+    daily: false, dailyDate: null, aiLevel: null, rollCount: 0
   };
 
   var cv = $("#cv"), ctx = cv.getContext("2d");
@@ -346,12 +370,15 @@
 
   /* ---------------- status ---------------- */
   function setStatus(html) { $("#status").innerHTML = html; }
-  function ratingUI() { $("#ratingV").textContent = ar(save.rating); $("#levelV").textContent = LEVELS[save.level].name; }
+  function ratingUI() {
+    $("#ratingV").textContent = G.daily ? ar(save.dailyStreak) : ar(save.rating);
+    $("#levelV").textContent = G.daily ? "تحدي اليوم" : LEVELS[save.level].name;
+  }
 
   /* ---------------- flow ---------------- */
   function rollDice() {
-    var a = 1 + Math.floor(Math.random() * 6);
-    var b = 1 + Math.floor(Math.random() * 6);
+    var a = d6(), b = d6();
+    G.rollCount++;
     return a === b ? [a, a, a, a] : [a, b];
   }
 
@@ -485,7 +512,7 @@
     G.chosen = [];
     G.turnStart = null;
     updateUndo(); G.seqs = []; G.sel = null; G.targets = null;
-    save.game = { st: G.st, starter: G.starter };
+    save.game = { st: G.st, starter: G.starter, daily: G.daily, date: G.dailyDate, rolls: G.rollCount };
     persist();
     beginTurn();
   }
@@ -505,7 +532,7 @@
       setTimeout(endTurn, 800);
       return;
     }
-    var pick = E.chooseTurn(s, save.level) || seqs[0];
+    var pick = E.chooseTurn(s, G.aiLevel || save.level) || seqs[0];
     setStatus("الخصم بيلعب…");
     var i = 0;
     function step() {
@@ -540,6 +567,30 @@
     var win = over.winner === "w";
     var mult = over.type === "gammon" ? 2 : over.type === "backgammon" ? 3 : 1;
     var delta = LEVELS[save.level].delta * mult;
+    if (G.daily) {
+      save.dailyPlays = (save.dailyPlays || 0) + 1;
+      save.dailyStreak = win ? (save.dailyStreak || 0) + 1 : 0;
+      if (save.dailyStreak > (save.dailyBest || 0)) save.dailyBest = save.dailyStreak;
+      save.dailyDate = G.dailyDate;
+      save.dailyWon = win;
+      save.games++;
+      save.game = null;
+      persist();
+      ratingUI();
+      $("#endKicker").textContent = "تحدي اليوم";
+      $("#endTitle").textContent = win ? "كسبت التحدي" : "خسرت التحدي";
+      var dd = $("#endDelta");
+      dd.textContent = ar(save.dailyStreak) + " يوم";
+      dd.className = "delta" + (win ? "" : " neg");
+      $("#endSub").textContent = win
+        ? "سلسلة " + ar(save.dailyStreak) + " يوم ورا بعض · تعالى تاني بكرة"
+        : "السلسلة رجعت صفر · بكرة زهر جديد";
+      $("#againBtn").hidden = true;
+      $("#changeBtn").textContent = "تمام";
+      $("#ovEnd").hidden = false;
+      if (win) { sWin(); buzz([20, 40, 20]); } else { sLose(); buzz(80); }
+      return;
+    }
     if (win) {
       save.rating += delta;
       save.wins++;
@@ -619,7 +670,14 @@
     ac();
     save.game = null;
     persist();
+    G.daily = false; G.dailyDate = null; G.aiLevel = null; dailyRng = null;
     newGame();
+  });
+  $("#dailyBtn").addEventListener("click", function () {
+    ac();
+    if (save.game && save.game.daily && save.game.date === todayKey()) { restore(); return; }
+    if (save.dailyDate === todayKey()) return;
+    startDaily();
   });
   $("#resumeBtn").addEventListener("click", function () {
     ac();
@@ -653,9 +711,40 @@
   }
 
   /* ---------------- panels ---------------- */
+  function startDaily() {
+    G.daily = true;
+    G.dailyDate = todayKey();
+    G.aiLevel = "mid";
+    G.rollCount = 0;
+    dailyRng = mulberry32(seedFor("taula-daily-" + G.dailyDate));
+    save.game = null;
+    persist();
+    newGame("w");
+  }
+
+  function dailyUI() {
+    var btn = $("#dailyBtn"), sub = $("#dailySub");
+    if (!btn || !sub) return;
+    var today = todayKey();
+    var resuming = !!(save.game && save.game.daily && save.game.date === today);
+    var played = save.dailyDate === today;
+    if (resuming) {
+      btn.disabled = false;
+      sub.textContent = "فاضل تكمّل اللي بدأته النهارده";
+    } else if (played) {
+      btn.disabled = true;
+      sub.textContent = (save.dailyWon ? "كسبت تحدي النهارده" : "خسرت تحدي النهارده") +
+        " · سلسلة " + ar(save.dailyStreak) + " يوم";
+    } else {
+      btn.disabled = false;
+      sub.textContent = "نفس الزهر لكل الناس النهارده · سلسلة " + ar(save.dailyStreak) + " يوم";
+    }
+  }
+
   function openStart() {
     $("#ovStart").hidden = false;
-    $("#resumeBtn").hidden = !save.game;
+    dailyUI();
+    $("#resumeBtn").hidden = !save.game || !!save.game.daily;
     var bs = document.querySelectorAll("#levels button");
     bs.forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.getAttribute("data-lvl") === save.level));
@@ -670,7 +759,9 @@
       '<div><b>' + ar(s.wins) + "</b><span>فوز</span></div>" +
       '<div><b>' + ar(s.losses) + "</b><span>خسارة</span></div>" +
       '<div><b>' + ar(s.gammons) + "</b><span>جيم</span></div>" +
-      '<div><b>' + ar(s.streak) + "</b><span>سلسلة حالية</span></div>";
+      '<div><b>' + ar(s.streak) + "</b><span>سلسلة حالية</span></div>" +
+      '<div><b>' + ar(s.dailyStreak) + "</b><span>سلسلة التحدي</span></div>" +
+      '<div><b>' + ar(s.dailyBest) + "</b><span>أحسن تحدي</span></div>";
     $("#ovStats").hidden = false;
   }
   document.querySelectorAll("#levels button").forEach(function (b) {
@@ -686,8 +777,11 @@
   });
 
   /* ---------------- boot ---------------- */
-  function newGame() {
-    var turn = save.games % 2 === 0 ? "w" : "b";
+  function newGame(forceTurn) {
+    var turn = forceTurn || (save.games % 2 === 0 ? "w" : "b");
+    G.rollCount = 0;
+    $("#againBtn").hidden = false;
+    $("#changeBtn").textContent = "غيّر المستوى";
     G.st = E.newGame(turn);
     G.chosen = []; G.seqs = []; G.sel = null; G.targets = null;
     $("#ovStart").hidden = true;
@@ -699,6 +793,15 @@
   function restore() {
     var g = save.game;
     if (!g || !g.st) { newGame(); return; }
+    if (g.daily && g.date === todayKey()) {
+      G.daily = true; G.dailyDate = g.date; G.aiLevel = "mid";
+      dailyRng = mulberry32(seedFor("taula-daily-" + g.date));
+      var skip = (g.rolls || 0) * 2;
+      for (var k = 0; k < skip; k++) dailyRng();
+      G.rollCount = g.rolls || 0;
+    } else {
+      G.daily = false; G.dailyDate = null; G.aiLevel = null; dailyRng = null;
+    }
     G.st = g.st;
     G.st.dice = [];
     G.st.rolled = false;

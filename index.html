@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>طاولة — Mahmoud Saad</title>
+<meta name="description" content="طاولة (باكجامون) على الموبايل: قواعد كاملة، تلات مستويات، تقييم، وإحصائيات. عربي مصري.">
+<meta name="theme-color" content="#1a1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23241c15'/%3E%3Cpath d='M14 16h36v32H14z' fill='%23e8ddc7'/%3E%3Ccircle cx='24' cy='32' r='5' fill='%23241c15'/%3E%3Ccircle cx='40' cy='32' r='5' fill='%23b4552d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/taula.css?v=1">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>طاولة</div>
+  <button class="levelbtn" id="levelBtn" aria-label="المستوى"><b id="levelV">شاطر</b></button>
+  <div class="rate"><b id="ratingV">١٠٠٠</b><i>تقييم</i></div>
+</header>
+
+<main>
+  <div class="boardwrap"><canvas id="cv"></canvas></div>
+
+  <div class="controls">
+    <button class="roll" id="rollBtn">ارمي الزهر</button>
+    <div class="dice" id="dice" aria-live="polite"></div>
+  </div>
+  <div class="status" id="status">دورك</div>
+  <div class="tools2">
+    <button class="ghost" id="undoBtn" hidden>تراجع</button>
+    <button class="ghost" id="statsBtn">إحصائيات</button>
+  </div>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="panel">
+    <div class="kicker">Mahmoud Saad</div>
+    <h1>طاولة</h1>
+    <p class="sub">باكجامون بقواعد كاملة، ضد واحد مش بيلعب عشوائي. اختار اللي تلعب معاه:</p>
+    <div class="levels" id="levels">
+      <button data-lvl="easy" aria-pressed="false"><b>صنايعي</b><i>بيغلط كتير · +٦</i></button>
+      <button data-lvl="mid" aria-pressed="true"><b>شاطر</b><i>لاعب نضيف · +١٢</i></button>
+      <button data-lvl="hard" aria-pressed="false"><b>أستاذ</b><i>بيحسب كل حاجة · +٢٠</i></button>
+    </div>
+    <button class="primary" id="startBtn">العب</button>
+    <button class="ghost wide" id="resumeBtn" hidden>كمّل اللعبة اللي فاتحة</button>
+    <p class="fine">أول واحد بياخد الـ١٥ بتاعته. جيم = ضعف، باك‑جيم = تلاتة.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="panel">
+    <div class="kicker" id="endKicker">خلصت</div>
+    <h1 id="endTitle">كسبت</h1>
+    <div class="delta" id="endDelta">+١٢</div>
+    <p class="sub" id="endSub">تقييمك بقى ١٠١٢</p>
+    <button class="primary" id="againBtn">العب تاني</button>
+    <button class="ghost wide" id="changeBtn">غيّر المستوى</button>
+  </div>
+</div>
+
+<div class="overlay" id="ovStats" hidden>
+  <div class="panel">
+    <div class="kicker">سجلك</div>
+    <h1>إحصائيات</h1>
+    <div class="stats" id="statsBody"></div>
+    <button class="primary" id="closeStats">تمام</button>
+  </div>
+</div>
+
+<script src="assets/engine.js?v=1"></script>
+<script src="assets/ui.js?v=1"></script>
+</body>
+</html>

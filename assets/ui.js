@@ -203,11 +203,12 @@
     // highlight
     if (G.targets && G.targets[p]) {
       var cx = (x0 + x1) / 2;
-      var y = g.top ? geo.M + geo.r + 6 : H - geo.M - geo.r - 6;
-      ctx.beginPath(); ctx.arc(cx, y, geo.r * 0.95, 0, 6.2832);
-      ctx.fillStyle = "rgba(232,176,75,.5)"; ctx.fill();
-      ctx.beginPath(); ctx.arc(cx, y, geo.r * 1.25, 0, 6.2832);
-      ctx.strokeStyle = "rgba(232,176,75,.85)"; ctx.lineWidth = 2; ctx.stroke();
+      var y = g.top ? geo.M + geo.r + 7 : H - geo.M - geo.r - 7;
+      var ph = (Math.sin(performance.now() / 240) + 1) / 2;
+      ctx.beginPath(); ctx.arc(cx, y, geo.r * (0.85 + 0.18 * ph), 0, 6.2832);
+      ctx.fillStyle = "rgba(232,176,75," + (0.45 + 0.25 * ph) + ")"; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, y, geo.r * (1.2 + 0.2 * ph), 0, 6.2832);
+      ctx.strokeStyle = "rgba(232,176,75," + (0.55 + 0.4 * ph) + ")"; ctx.lineWidth = 2; ctx.stroke();
     }
   }
 
@@ -294,13 +295,21 @@
     if (t >= 1) G.flyer = null;
   }
 
+  var animRaf = 0;
+  function animate() {
+    if (!animRaf) animRaf = requestAnimationFrame(tickAnim);
+  }
+  function tickAnim() {
+    animRaf = 0;
+    render();
+    if (G.flyer || G.targets) animRaf = requestAnimationFrame(tickAnim);
+  }
   function render() {
     if (!st()) return;
     ctx.clearRect(0, 0, W, H);
     drawBoard();
     drawCheckers();
     drawFlyer();
-    if (G.flyer) requestAnimationFrame(render);
   }
 
   function st() { return G.st; }
@@ -417,7 +426,7 @@
     G.sel = src;
     G.targets = {};
     for (var i = 0; i < ms.length; i++) G.targets[ms[i].to === 0 ? "off" : ms[i].to] = true;
-    render();
+    animate();
     return true;
   }
 
@@ -439,7 +448,7 @@
     G.targets = null;
 
     G.flyer = { x0: startPos.x, y0: startPos.y, x1: endPos.x, y1: endPos.y, t0: performance.now(), dur: 170, side: "w" };
-    render();
+    animate();
     renderDice();
     updateUndo();
     if (hit) { sHit(); buzz([12, 30, 12]); setStatus("أكلتلك واحدة 🎯"); }
@@ -509,7 +518,7 @@
       s = G.st;
       G.chosen.push(m);
       G.flyer = { x0: startPos.x, y0: startPos.y, x1: endPos.x, y1: endPos.y, t0: performance.now(), dur: 190, side: "b" };
-      render();
+      animate();
       renderDice();
       if (hit) { sHit(); buzz([12, 30, 12]); setStatus("الخصم أكل واحدة"); }
       else sPlace();
